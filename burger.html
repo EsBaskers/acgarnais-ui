@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍔 Dropdown ar Simon Says</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="nav-wrap"><a class="back-link" href="index.html">← Atpakaļ uz sākumu</a></div>
+
+<h1>🍔 Dropdown ar Simon Says apsardzi</h1>
+
+<section>
+  <h2>Izvēlne tikai cienīgajiem</h2>
+  <p class="hint">Izskatās pēc parasta dropdown, vai ne? Bet, lai tiktu pie jebkura izvēlnes punkta, jāpierāda sevi Simon Says spēlē: katrā raundā secībai pievienojas jauns bloks, un tev jāatkārto VISA secība no sākuma. 5. raundā tie jau būs 5 bloki pēc kārtas. Kļūdīsies — viss no sākuma. 🎖️</p>
+
+  <div class="dropdown">
+    <button id="dd-toggle">☰ Izvēlne ▾</button>
+    <div id="dd-list">
+      <div class="dd-item" data-item="Sākums">🏠 Sākums <span class="lock">🔒</span></div>
+      <div class="dd-item" data-item="Par mums">👥 Par mums <span class="lock">🔒</span></div>
+      <div class="dd-item" data-item="Kontakti">📞 Kontakti <span class="lock">🔒</span></div>
+      <div class="dd-item" data-item="Iestatījumi">⚙️ Iestatījumi <span class="lock">🔒</span></div>
+    </div>
+  </div>
+
+  <div id="simon-panel">
+    <div id="simon-status">Skaties uzmanīgi...</div>
+    <div id="simon-grid"></div>
+    <div id="simon-rounds">⬜⬜⬜⬜⬜</div>
+  </div>
+
+  <div id="content-panel"></div>
+
+  <div class="result">Izvēlēts: <span id="menu-val">nekas</span></div>
+</section>
+
+<script>
+const TOTAL_ROUNDS = 5;
+const ddToggle = document.getElementById('dd-toggle');
+const ddList = document.getElementById('dd-list');
+const simonPanel = document.getElementById('simon-panel');
+const simonStatus = document.getElementById('simon-status');
+const simonGrid = document.getElementById('simon-grid');
+const simonRounds = document.getElementById('simon-rounds');
+const menuVal = document.getElementById('menu-val');
+const contentPanel = document.getElementById('content-panel');
+
+// atslēgtie punkti — tikai atmiņā, pazūd pēc lapas refresh
+const unlocked = new Set();
+
+const pageContent = {
+  'Sākums': `
+    <h3>🏠 Sākums</h3>
+    <p>Sveicināts mājaslapā, kuru tu atslēdzi ar savām smadzenēm! Šeit varētu būt jaunumi, bet mums tādu nav — toties tev tagad ir labāka īstermiņa atmiņa.</p>
+    <button onclick="confetti()">Nosvinēt 🎉</button>`,
+  'Par mums': `
+    <h3>👥 Par mums</h3>
+    <p>Mēs esam uzņēmums, kas tic, ka lietotāji ir jānorūda. Mūsu misija: padarīt katru klikšķi par piedzīvojumu. Mūsu vīzija: UI, kas tevi respektē tikai tad, ja tu to nopelni.</p>
+    <p><b>Dibināts:</b> piektdienā. <b>Darbinieki:</b> 3 un viens kaķis.</p>`,
+  'Kontakti': `
+    <h3>📞 Kontakti</h3>
+    <p><b>Tālrunis:</b> uzstādāms ar slīdni <a href="inputs.html">šeit</a></p>
+    <p><b>E-pasts:</b> rakstāms atpakaļgaitā <a href="inputs.html">turpat</a></p>
+    <p><b>Adrese:</b> 3x3 režģa centrālais bloks</p>`,
+  'Iestatījumi': `
+    <h3>⚙️ Iestatījumi</h3>
+    <p><label><input type="checkbox" onchange="document.body.style.filter = this.checked ? 'invert(1)' : ''"> Gaišais režīms (nopietni, tas strādā)</label></p>
+    <p><label><input type="checkbox" onchange="document.body.style.transform = this.checked ? 'rotate(180deg)' : ''"> Ačgārnais režīms 🙃</label></p>
+    <p><label><input type="checkbox" checked disabled> Simon Says apsardze (nevar izslēgt)</label></p>`
+};
+
+function confetti() {
+  for (let i = 0; i < 30; i++) {
+    const c = document.createElement('div');
+    c.textContent = ['🍔','🍟','🥤'][i % 3];
+    c.style.cssText = 'position:fixed;z-index:1000;font-size:1.5em;pointer-events:none;' +
+      'left:' + Math.random() * 100 + 'vw;top:-30px;transition:top 2s ease-in, transform 2s;';
+    document.body.appendChild(c);
+    requestAnimationFrame(() => {
+      c.style.top = '105vh';
+      c.style.transform = 'rotate(' + (Math.random() * 720 - 360) + 'deg)';
+    });
+    setTimeout(() => c.remove(), 2200);
+  }
+}
+
+function openContent(item) {
+  contentPanel.innerHTML = pageContent[item];
+  contentPanel.classList.add('open');
+  menuVal.textContent = item + ' 🔓';
+}
+
+// izveido 3x3 režģi
+const cells = [];
+for (let i = 0; i < 9; i++) {
+  const cell = document.createElement('div');
+  cell.className = 'simon-cell';
+  cell.dataset.idx = i;
+  simonGrid.appendChild(cell);
+  cells.push(cell);
+}
+
+let targetItem = null;   // kuru izvēlnes punktu mēģina atvērt
+let sequence = [];       // visa secība (aug ar katru raundu)
+let inputPos = 0;        // cik tālu lietotājs ticis atkārtošanā
+let roundsDone = 0;      // cik raundi veiksmīgi pabeigti
+let acceptingInput = false;
+
+ddToggle.addEventListener('click', () => {
+  ddList.classList.toggle('open');
+});
+
+document.querySelectorAll('.dd-item').forEach(item => {
+  item.addEventListener('click', () => {
+    ddList.classList.remove('open');
+    const name = item.dataset.item;
+    if (unlocked.has(name)) {
+      // jau atslēgts — atveras uzreiz, bez spēles
+      simonPanel.classList.remove('open');
+      openContent(name);
+      return;
+    }
+    contentPanel.classList.remove('open');
+    targetItem = name;
+    startGame();
+  });
+});
+
+function renderRounds() {
+  simonRounds.textContent = '🟩'.repeat(roundsDone) + '⬜'.repeat(TOTAL_ROUNDS - roundsDone);
+}
+
+function startGame() {
+  sequence = [];
+  roundsDone = 0;
+  simonPanel.classList.add('open');
+  menuVal.textContent = 'tiek apsargāts... 👮';
+  renderRounds();
+  simonStatus.textContent = '"' + targetItem + '" apsardze: atkārto augošo secību ' + TOTAL_ROUNDS + ' raundus!';
+  setTimeout(nextRound, 400);
+}
+
+function nextRound() {
+  acceptingInput = false;
+  sequence.push(Math.floor(Math.random() * 9));
+  inputPos = 0;
+  simonStatus.textContent = 'Raunds ' + sequence.length + '/' + TOTAL_ROUNDS + ' — iegaumē secību (' + sequence.length + ' bloki)... 👀';
+  playSequence();
+}
+
+function playSequence() {
+  let i = 0;
+  const step = () => {
+    if (i >= sequence.length) {
+      simonStatus.textContent = 'Tagad tu! Atkārto visus ' + sequence.length + ' blokus secībā 🤔';
+      acceptingInput = true;
+      return;
+    }
+    const cell = cells[sequence[i]];
+    cell.classList.add('lit');
+    setTimeout(() => {
+      cell.classList.remove('lit');
+      i++;
+      setTimeout(step, 70); // pauze starp blokiem
+    }, 200);
+  };
+  setTimeout(step, 200);
+}
+
+cells.forEach(cell => {
+  cell.addEventListener('click', () => {
+    if (!acceptingInput) return;
+    const idx = +cell.dataset.idx;
+    if (idx === sequence[inputPos]) {
+      cell.classList.add('good');
+      setTimeout(() => cell.classList.remove('good'), 300);
+      inputPos++;
+      if (inputPos < sequence.length) return; // vēl jāturpina atkārtot
+      // raunds pabeigts
+      acceptingInput = false;
+      roundsDone = sequence.length;
+      renderRounds();
+      if (roundsDone >= TOTAL_ROUNDS) {
+        simonStatus.textContent = '🏆 Apsardze pieveikta! Punkts atslēgts līdz lapas pārlādei.';
+        unlocked.add(targetItem);
+        // nomaina slēdzeni uz atvērtu dropdown sarakstā
+        document.querySelectorAll('.dd-item').forEach(it => {
+          if (it.dataset.item === targetItem) it.querySelector('.lock').textContent = '🔓';
+        });
+        setTimeout(() => {
+          simonPanel.classList.remove('open');
+          openContent(targetItem);
+        }, 1000);
+      } else {
+        simonStatus.textContent = '✅ Pareizi! Nākamajā raundā būs par vienu vairāk...';
+        setTimeout(nextRound, 350);
+      }
+    } else {
+      acceptingInput = false;
+      cell.classList.add('bad');
+      cells[sequence[inputPos]].classList.add('lit');
+      simonStatus.textContent = '❌ Nepareizi! Bija jāspiež izgaismotais. Viss no sākuma!';
+      menuVal.textContent = 'apsardze tevi izmeta 🥲';
+      setTimeout(() => {
+        cell.classList.remove('bad');
+        cells[sequence[inputPos]].classList.remove('lit');
+        sequence = [];
+        roundsDone = 0;
+        renderRounds();
+        nextRound();
+      }, 700);
+    }
+  });
+});
+</script>
+</body>
+</html>

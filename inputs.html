@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⌨️ Ačgārnā teksta ievade</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="nav-wrap"><a class="back-link" href="index.html">← Atpakaļ uz sākumu</a></div>
+
+<h1>⌨️ Ačgārnā teksta ievade</h1>
+
+<section>
+  <h2>📞 Telefona numurs ar slīdni</h2>
+  <p class="hint">Kam vajadzīga tastatūra? Vienkārši precīzi uzstādi savu 8 ciparu numuru ar VIENU slīdni. Precizitātei izmanto "smalkās" pogas (tās strādā... savādāk).</p>
+  <input type="range" id="phone-slider" min="20000000" max="29999999" value="25555555">
+  <div class="fine-btns">
+    <button id="phone-plus">+1</button>
+    <button id="phone-minus">−1</button>
+  </div>
+  <div class="result">Tavs numurs: <span id="phone-val">25555555</span></div>
+</section>
+
+<section>
+  <h2>🎰 Vārda rulete</h2>
+  <p class="hint">Burti griežas paši. Nospied "ŅEMT!", kad pa vidu ir vajadzīgais burts. Ar katru burtu rulete griežas ĀTRĀK. Dzēšanas poga dzēš pirmo burtu, nevis pēdējo. Veiksmi, Aleksandr!</p>
+  <div id="wheel">
+    <span class="side" id="w-left">A</span>
+    <span class="mid" id="w-mid">B</span>
+    <span class="side" id="w-right">C</span>
+  </div>
+  <button id="take-btn">ŅEMT ŠO BURTU! 🎯</button>
+  <button id="del-btn">Dzēst (pirmo) 🗑️</button>
+  <div class="result">Tavs vārds: <span id="name-val"></span></div>
+</section>
+
+<section>
+  <h2>📧 Atpakaļgaitas e-pasts</h2>
+  <p class="hint">Šis lauks raksta atpakaļgaitā — katrs burts tiek ielikts SĀKUMĀ. Tāpēc e-pasts jāraksta no beigām: vispirms "vl", tad ".", tad... Ak jā, "@" taustiņš ir salūzis — tas jānoķer arēnā zemāk.</p>
+  <input type="text" id="email-input" placeholder="Sāc rakstīt no beigām...">
+  <div id="at-arena">
+    <div id="flying-at">@</div>
+  </div>
+  <div class="result">Tavs e-pasts: <span id="email-val"></span></div>
+</section>
+
+<script>
+/* ============ Telefona slīdnis ============ */
+const phoneSlider = document.getElementById('phone-slider');
+const phoneVal = document.getElementById('phone-val');
+function renderPhone() { phoneVal.textContent = phoneSlider.value; }
+phoneSlider.addEventListener('input', renderPhone);
+// "smalkās" pogas ir apmainītas vietām — protams
+document.getElementById('phone-plus').addEventListener('click', () => {
+  phoneSlider.value = +phoneSlider.value - 1; renderPhone();
+});
+document.getElementById('phone-minus').addEventListener('click', () => {
+  phoneSlider.value = +phoneSlider.value + 1; renderPhone();
+});
+renderPhone();
+
+/* ============ Vārda rulete ============ */
+const letters = 'AĀBCČDEĒFGĢHIĪJKĶLĻMNŅOPRSŠTUŪVZŽ -'.split('');
+let wheelIdx = 0;
+let wheelSpeed = 400;
+let nameStr = '';
+const wMid = document.getElementById('w-mid');
+const wLeft = document.getElementById('w-left');
+const wRight = document.getElementById('w-right');
+const nameVal = document.getElementById('name-val');
+
+function renderWheel() {
+  const n = letters.length;
+  wLeft.textContent = letters[(wheelIdx - 1 + n) % n];
+  wMid.textContent = letters[wheelIdx];
+  wRight.textContent = letters[(wheelIdx + 1) % n];
+}
+let wheelTimer;
+function startWheel() {
+  clearInterval(wheelTimer);
+  wheelTimer = setInterval(() => {
+    wheelIdx = (wheelIdx + 1) % letters.length;
+    renderWheel();
+  }, wheelSpeed);
+}
+document.getElementById('take-btn').addEventListener('click', () => {
+  nameStr += letters[wheelIdx];
+  nameVal.textContent = nameStr;
+  wheelSpeed = Math.max(80, wheelSpeed - 40); // ar katru burtu ātrāk!
+  startWheel();
+});
+document.getElementById('del-btn').addEventListener('click', () => {
+  nameStr = nameStr.slice(1); // dzēš pirmo, ne pēdējo
+  nameVal.textContent = nameStr;
+});
+renderWheel();
+startWheel();
+
+/* ============ Atpakaļgaitas e-pasts ============ */
+const emailInput = document.getElementById('email-input');
+const emailVal = document.getElementById('email-val');
+const flyingAt = document.getElementById('flying-at');
+const atArena = document.getElementById('at-arena');
+let emailStr = '';
+
+emailInput.addEventListener('keydown', e => {
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+    emailStr = emailStr.slice(1); // dzēš arī no sākuma, protams
+  } else if (e.key === '@') {
+    e.preventDefault(); // @ taustiņš "salūzis"
+    emailInput.value = emailStr;
+    emailVal.textContent = '❌ @ taustiņš salūzis! Ķer to arēnā!';
+    setTimeout(() => emailVal.textContent = emailStr, 1500);
+    return;
+  } else if (e.key.length === 1) {
+    e.preventDefault();
+    emailStr = e.key + emailStr; // ieliek sākumā
+  } else {
+    return;
+  }
+  emailInput.value = emailStr;
+  emailVal.textContent = emailStr;
+});
+
+let atTired = false;
+
+function moveAt() {
+  if (atTired) return;
+  const maxX = atArena.clientWidth - flyingAt.offsetWidth;
+  const maxY = atArena.clientHeight - flyingAt.offsetHeight;
+  flyingAt.style.left = Math.random() * maxX + 'px';
+  flyingAt.style.top = Math.random() * maxY + 'px';
+}
+setInterval(moveAt, 300);
+moveAt();
+
+// bēg arī no kursora, kad tas pietuvojas
+atArena.addEventListener('mousemove', e => {
+  if (atTired) return;
+  const r = flyingAt.getBoundingClientRect();
+  const dist = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+  if (dist < 60) moveAt();
+});
+
+// ik pēc 10 sekundēm piekūst uz 1 sekundi — vienīgā iespēja to noķert
+setInterval(() => {
+  atTired = true;
+  flyingAt.textContent = '🥵';
+  flyingAt.style.background = '#ffd166';
+  setTimeout(() => {
+    atTired = false;
+    flyingAt.textContent = '@';
+    flyingAt.style.background = '';
+  }, 1000);
+}, 10000);
+flyingAt.addEventListener('click', () => {
+  emailStr = '@' + emailStr;
+  emailInput.value = emailStr;
+  emailVal.textContent = emailStr;
+  flyingAt.textContent = '🎉';
+  setTimeout(() => flyingAt.textContent = '@', 600);
+});
+</script>
+</body>
+</html>

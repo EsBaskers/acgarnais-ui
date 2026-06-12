@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📅 Datuma izvēle</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="nav-wrap"><a class="back-link" href="index.html">← Atpakaļ uz sākumu</a></div>
+
+<h1>📅 Datuma izvēle godīgajiem</h1>
+
+<section>
+  <h2>Tikai uz priekšu!</h2>
+  <p class="hint">Datums sākas šodien. Vari spiest "+1 diena", cik reižu vajag. Poga "−1 mēnesis" ir kautrīga un bēg no kursora. Bet poga "+1 mēnesis"... tā MEDĪ TEVI pa visu lapu, un katru reizi, kad tā tevi noķer, datumam pielec klāt mēnesis. Nestāvi uz vietas! Poga "−1 diena" tikai atvainojas un neko nedara.</p>
+  <div id="date-display">--.--.----</div>
+  <div class="date-btns">
+    <button id="day-plus">+1 diena ☀️</button>
+    <button id="day-minus">−1 diena ⏪</button>
+    <button id="date-confirm">Apstiprināt ✅</button>
+  </div>
+  <div id="date-arena">
+    <button id="month-plus">+1 mēnesis 😈</button>
+    <button id="month-minus" class="flee-btn">−1 mēnesis 🌚</button>
+  </div>
+  <div class="result">Izvēlētais datums: <span id="date-val">vēl nav apstiprināts</span></div>
+</section>
+
+<script>
+const dateDisplay = document.getElementById('date-display');
+const dateVal = document.getElementById('date-val');
+const dateArena = document.getElementById('date-arena');
+let curDate = new Date();
+
+function fmt(d) {
+  return String(d.getDate()).padStart(2, '0') + '.' +
+         String(d.getMonth() + 1).padStart(2, '0') + '.' +
+         d.getFullYear();
+}
+function renderDate() { dateDisplay.textContent = fmt(curDate); }
+
+document.getElementById('day-plus').addEventListener('click', () => {
+  curDate.setDate(curDate.getDate() + 1);
+  renderDate();
+});
+
+const excuses = [
+  'Atvainojiet, pagātne nav pieejama 🙏',
+  'Laika mašīna remontā 🔧',
+  'Mēs skatāmies tikai uz priekšu 💪',
+  'Nē. Vienkārši nē. 🙅',
+  'Šī poga ir tikai dekorācija 🎀'
+];
+document.getElementById('day-minus').addEventListener('click', () => {
+  dateVal.textContent = excuses[Math.floor(Math.random() * excuses.length)];
+});
+
+/* Bēgošās mēnešu pogas: aizlec prom, tiklīdz kursors pietuvojas */
+const FLEE_DISTANCE = 70; // px — cik tuvu drīkst pielaist kursoru
+
+function fleeTo(btn) {
+  const maxX = dateArena.clientWidth - btn.offsetWidth;
+  const maxY = dateArena.clientHeight - btn.offsetHeight;
+  btn.style.left = Math.random() * maxX + 'px';
+  btn.style.top = Math.random() * maxY + 'px';
+}
+
+const fleeBtns = [...document.querySelectorAll('.flee-btn')];
+// izvieto pogas dažādās vietās sākumā
+fleeBtns.forEach(fleeTo);
+
+dateArena.addEventListener('mousemove', e => {
+  fleeBtns.forEach(btn => {
+    const r = btn.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+    if (dist < FLEE_DISTANCE) fleeTo(btn);
+  });
+});
+
+// ja tomēr kāds neticami veikls noķer bēgošo −1
+document.getElementById('month-minus').addEventListener('click', () => {
+  curDate.setMonth(curDate.getMonth() - 1);
+  renderDate();
+  dateVal.textContent = 'Noķēri −1 mēnesi?! Tas ir gandrīz neiespējami. 🐆';
+});
+
+/* "+1 mēnesis" medī kursoru pa visu lapu */
+const chaseBtn = document.getElementById('month-plus');
+const CHASE_SPEED = 4;    // px kadrā
+const CATCH_DISTANCE = 35;
+let mouseX = -1000, mouseY = -1000;
+let catches = 0;
+let chaseStarted = false;
+
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX;
+  mouseY = e.clientY;
+  if (!chaseStarted) {
+    chaseStarted = true;
+    // izlaužas no arēnas un sāk medības
+    const r = chaseBtn.getBoundingClientRect();
+    chaseBtn.style.position = 'fixed';
+    chaseBtn.style.left = r.left + 'px';
+    chaseBtn.style.top = r.top + 'px';
+    chaseBtn.style.zIndex = '1000';
+    chaseBtn.style.transition = 'none';
+    requestAnimationFrame(chaseLoop);
+  }
+});
+
+function teleportAway() {
+  chaseBtn.style.left = Math.random() * (window.innerWidth - chaseBtn.offsetWidth) + 'px';
+  chaseBtn.style.top = Math.random() * (window.innerHeight - chaseBtn.offsetHeight) + 'px';
+}
+
+function chaseLoop() {
+  const r = chaseBtn.getBoundingClientRect();
+  const bx = r.left + r.width / 2;
+  const by = r.top + r.height / 2;
+  const dx = mouseX - bx;
+  const dy = mouseY - by;
+  const dist = Math.hypot(dx, dy);
+
+  if (dist < CATCH_DISTANCE) {
+    // NOĶERTS — +1 mēnesis un poga aizteleportējas, lai medītu no jauna
+    catches++;
+    curDate.setMonth(curDate.getMonth() + 1);
+    renderDate();
+    dateVal.textContent = 'Tevi noķēra! +1 mēnesis 😈 (noķerts ' + catches + 'x)';
+    teleportAway();
+  } else {
+    const nx = r.left + (dx / dist) * CHASE_SPEED;
+    const ny = r.top + (dy / dist) * CHASE_SPEED;
+    chaseBtn.style.left = Math.min(Math.max(nx, 0), window.innerWidth - r.width) + 'px';
+    chaseBtn.style.top = Math.min(Math.max(ny, 0), window.innerHeight - r.height) + 'px';
+  }
+  requestAnimationFrame(chaseLoop);
+}
+
+document.getElementById('date-confirm').addEventListener('click', () => {
+  dateVal.textContent = fmt(curDate) + ' ✅';
+});
+renderDate();
+</script>
+</body>
+</html>

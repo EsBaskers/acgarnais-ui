@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🖱️ Ritjoslas skaļums</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="nav-wrap"><a class="back-link" href="index.html">← Atpakaļ uz sākumu</a></div>
+
+<div id="vol-float">
+  <span id="vol-float-num">🔊 100%</span>
+  <div class="bar"><div class="fill" id="vol-fill"></div></div>
+</div>
+
+<h1>🖱️ Ritjoslas skaļums</h1>
+
+<section>
+  <h2>🎬 Video</h2>
+  <p class="hint">Šī video skaļumu NEVAR mainīt ar pogām — to nosaka tikai tas, cik augstu esi lapā. Gribi klusāk? Ritini prom no video. Gribi skaļāk? Ritini atpakaļ augšā. (Datora skaļuma pogas gan paliek tavā sirdsapziņā — tās lapa aizsniegt nevar. Pagaidām. 😈)</p>
+  <video id="the-video" controls preload="metadata" style="display:none">
+    Tavs pārlūks neatbalsta video.
+  </video>
+  <div class="video-controls">
+    <button id="load-sample">Ielādēt parauga video 🎶</button>
+    <label class="file-label">
+      Vai izvēlies savu failu 📁
+      <input type="file" id="video-file" accept="video/*">
+    </label>
+  </div>
+</section>
+
+<section>
+  <h2>Kā tas strādā?</h2>
+  <p class="hint">Skaļuma slīdnis? Tas ir lapas ritjosla (scrollbar)! Jo augstāk esi lapā — jo skaļāk. Lapas augšā ir 100%, apakšā 0%. Gribi izslēgt skaņu? Aizritini līdz pašai apakšai. Skaļums vienmēr redzams stūrī. 🎚️</p>
+  <div id="vol-big">🔊 100%</div>
+</section>
+
+<div class="scroll-marker">⬇️ ritini lejup, lai samazinātu skaļumu ⬇️</div>
+<div class="scroll-marker">🔉 te ir tā vidēji omulīgi...</div>
+<div class="scroll-marker">🔈 šeit jau gandrīz bibliotēkas režīms</div>
+<div class="scroll-marker">🤫 čukstu zona</div>
+<div class="scroll-marker">😴 vēl nedaudz...</div>
+<div class="scroll-marker">🔇 Apsveicam! Tu sasniedzi klusumu. Lai to saglabātu, vienkārši nekad neritini uz augšu.</div>
+
+<script>
+const volFloatNum = document.getElementById('vol-float-num');
+const volFill = document.getElementById('vol-fill');
+const volBig = document.getElementById('vol-big');
+const video = document.getElementById('the-video');
+
+function currentVolume() {
+  const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+  const ratio = maxScroll > 0 ? window.scrollY / maxScroll : 0;
+  return Math.round((1 - ratio) * 100); // augšā = 100%, apakšā = 0%
+}
+
+function renderVolume() {
+  const volume = currentVolume();
+  const icon = volume === 0 ? '🔇' : volume < 35 ? '🔈' : volume < 70 ? '🔉' : '🔊';
+  const text = icon + ' ' + volume + '%';
+  volFloatNum.textContent = text;
+  volBig.textContent = text;
+  volFill.style.width = volume + '%';
+  // ritjosla reāli kontrolē video skaļumu
+  video.volume = volume / 100;
+}
+window.addEventListener('scroll', renderVolume);
+window.addEventListener('resize', renderVolume);
+renderVolume();
+
+// ja kāds mēģina mainīt skaļumu ar video pogām — ritjosla uzvar
+video.addEventListener('volumechange', () => {
+  const expected = currentVolume() / 100;
+  if (Math.abs(video.volume - expected) > 0.01) video.volume = expected;
+});
+
+/* Parauga video = rick roll (tiešs MP4 no Internet Archive) */
+document.getElementById('load-sample').addEventListener('click', () => {
+  video.style.display = 'block';
+  video.src = 'https://archive.org/download/original-rick-roll/Original%20mp4.mp4';
+  video.play();
+  renderVolume();
+});
+
+document.getElementById('video-file').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  video.style.display = 'block';
+  video.src = URL.createObjectURL(file);
+  video.play();
+  renderVolume();
+});
+</script>
+</body>
+</html>
